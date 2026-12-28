@@ -1,4 +1,15 @@
-import type { ApiError, Product } from './types';
+import type { ApiErrorBody, Cart, Product } from './types';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -8,12 +19,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await res.json().catch(() => null);
 
   if (!res.ok) {
-    const message = (body as ApiError | null)?.error?.message ?? `Request failed (${res.status})`;
-    throw new Error(message);
+    const error = (body as ApiErrorBody | null)?.error;
+    throw new ApiError(res.status, error?.code ?? 'UNKNOWN_ERROR', error?.message ?? `Request failed (${res.status})`);
   }
   return (body as { data: T }).data;
 }
 
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
 export const api = {
   getProducts: () => request<Product[]>('/api/products'),
+
+  getCart: () => request<Cart>('/api/cart'),
+  addToCart: (productId: number, quantity = 1) => request<Cart>('/api/cart/items', json('POST', { productId, quantity })),
+  setQuantity: (productId: number, quantity: number) =>
+    request<Cart>(`/api/cart/items/${productId}`, json('PUT', { quantity })),
+  removeFromCart: (productId: number) => request<Cart>(`/api/cart/items/${productId}`, json('DELETE')),
 };

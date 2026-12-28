@@ -2,7 +2,7 @@
 
 A small full-stack e-commerce app with a Christmas & New Year catalog: browse products, manage a cart, and place orders.
 
-> **Status:** product catalog (API + page) and cart API are done. Cart page and checkout are in progress.
+> **Status:** product catalog and cart (API + UI) are done. Checkout is in progress.
 
 ## Tech stack
 
@@ -75,12 +75,13 @@ To start the API and the frontend together in one terminal, run `pnpm dev`.
 | GET    | `/api/products`      | List all products    |
 | GET    | `/api/products/:id`  | Get one product (404 if it doesn't exist) |
 | GET    | `/images/products/*` | Product image files  |
-| POST   | `/api/carts`         | Create an empty cart |
-| GET    | `/api/carts/:cartId` | Get a cart with items, subtotal, shipping and total |
-| POST   | `/api/carts/:cartId/items` | Add to cart `{ productId, quantity? }` (adds to the existing quantity; default 1) |
-| PUT    | `/api/carts/:cartId/items/:productId` | Set the exact quantity `{ quantity }` (`0` removes the item) |
-| DELETE | `/api/carts/:cartId/items/:productId` | Remove one product |
-| DELETE | `/api/carts/:cartId/items` | Empty the cart |
+| GET    | `/api/cart`          | The visitor's cart with items, subtotal, shipping and total (empty if they have none) |
+| POST   | `/api/cart/items`    | Add to cart `{ productId, quantity? }` (adds to the existing quantity; default 1) |
+| PUT    | `/api/cart/items/:productId` | Set the exact quantity `{ quantity }` (`0` removes the item) |
+| DELETE | `/api/cart/items/:productId` | Remove one product |
+| DELETE | `/api/cart/items`    | Empty the cart |
+
+The cart endpoints work on the **visitor's own cart**, identified by the `cart_id` cookie, so no cart id appears in the URL.
 
 Successful responses look like `{ "data": ... }`. Errors look like
 `{ "error": { "code": "INSUFFICIENT_STOCK", "message": "...", "details": { ... } } }`.
@@ -88,10 +89,13 @@ Successful responses look like `{ "data": ... }`. Errors look like
 | Status | When |
 |--------|------|
 | 400 | Invalid input (`VALIDATION_ERROR`) or malformed JSON (`INVALID_JSON`) |
-| 404 | Unknown cart, product or route (`CART_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `ROUTE_NOT_FOUND`) |
+| 404 | Unknown product or route (`PRODUCT_NOT_FOUND`, `ROUTE_NOT_FOUND`) |
 | 409 | Not enough stock (`INSUFFICIENT_STOCK`) or more than 99 of one product (`QUANTITY_LIMIT_EXCEEDED`) |
 
 ### Cart rules
+
+- **One cart per visitor, stored in a cookie.** The cart id lives in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production) that lasts 30 days and is renewed on every change. Page scripts can't read it, and the browser sends it automatically.
+- **Carts are created lazily**, on the first add. Just visiting the shop creates nothing, so there are no empty carts in the database. If the cookie points to a cart that no longer exists, a new one is created on the next add.
 
 - The client sends only product ids and quantities. **Prices always come from the database**, and totals are calculated on the server every time the cart is read.
 - **Total = subtotal + shipping.** Shipping is $4.99, and free for orders of $50 or more (and for an empty cart).
@@ -125,7 +129,7 @@ The tests use a **separate database, `shop_test`**, which is created and migrate
 
 - `tests/pricing.test.ts`: unit tests for subtotal, shipping and total
 - `tests/products.test.ts`: product API
-- `tests/carts.test.ts`: the whole cart API (add, update, remove, clear, stock limits, validation, server-side prices)
+- `tests/cart.test.ts`: the cart cookie and the whole cart API (add, update, remove, clear, stock limits, validation, server-side prices)
 
 To use a different test database, set `TEST_DATABASE_URL`.
 
@@ -187,7 +191,7 @@ products ──< cart_items >── carts
 - **Money is stored as integer cents** (`8999` = $89.99) to avoid floating-point rounding errors.
 - **Order items store a copy of the product's name and price**, so later price changes don't affect past orders.
 - **The database enforces the business rules** with CHECK constraints: stock can't go negative, quantities must be positive, and order totals must add up. These hold even if the application code has a bug.
-- **Cart and order IDs are UUIDs**, because without login a sequential ID like `/carts/5` would be easy to guess.
+- **Cart and order IDs are UUIDs**, because without login a sequential ID would be easy to guess. The cart id is never in a URL: it travels in an `httpOnly` cookie.
 - **A product that has been ordered can't be deleted** (`ON DELETE RESTRICT`), which protects order history.
 - **Product images are files on the backend, and the database stores only their URL** (`products.image_url`). The API serves them at `/images/products/*`. Storing image bytes in the database would bloat it and slow every request; in production the same column could point to S3 or a CDN without code changes.
 - **Product photos are free-license (Unsplash License).** See [apps/api/IMAGE_CREDITS.md](apps/api/IMAGE_CREDITS.md).

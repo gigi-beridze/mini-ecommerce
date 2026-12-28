@@ -1,8 +1,9 @@
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { cartsRouter } from './routes/carts.js';
+import { cartRouter } from './routes/cart.js';
 import { productsRouter } from './routes/products.js';
 
 // apps/api/public: works from both src/ (dev) and dist/ (build), since both sit next to it.
@@ -15,6 +16,7 @@ export function createApp() {
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   // Product images: files live on the backend, the database stores their URL
   // (e.g. /images/products/snow-globe.jpg). Browsers may cache them for a day.
@@ -26,7 +28,7 @@ export function createApp() {
   });
 
   app.use('/api/products', productsRouter);
-  app.use('/api/carts', cartsRouter);
+  app.use('/api/cart', cartRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
