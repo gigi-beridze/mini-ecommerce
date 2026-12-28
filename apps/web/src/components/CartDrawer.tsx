@@ -7,9 +7,10 @@ import { CloseIcon } from './icons';
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
+  onCheckout: () => void;
 }
 
-export function CartDrawer({ open, onClose }: CartDrawerProps) {
+export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
   const cart = useCart();
   const requestInFlight = useIsCartSaving();
   const [linesSaving, setLinesSaving] = useState<ReadonlySet<number>>(new Set());
@@ -103,7 +104,7 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
                 <dd>{formatMoney(cart.data.totalCents)}</dd>
               </div>
             </dl>
-            <button type="button" className="button button-large" disabled>
+            <button type="button" className="button button-large" disabled={saving} onClick={onCheckout}>
               Checkout
             </button>
           </footer>

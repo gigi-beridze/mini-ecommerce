@@ -28,6 +28,46 @@ export interface Cart {
   totalCents: number;
 }
 
+export type OrderStatus = 'PENDING' | 'PAID' | 'SHIPPED' | 'CANCELLED';
+
+export interface OrderItem {
+  productId: number;
+  productName: string;
+  unitPriceCents: number;
+  quantity: number;
+  lineTotalCents: number;
+}
+
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  customerName: string;
+  customerEmail: string;
+  items: OrderItem[];
+  itemCount: number;
+  subtotalCents: number;
+  shippingCents: number;
+  totalCents: number;
+  createdAt: string;
+}
+
+export interface Customer {
+  customerName: string;
+  customerEmail: string;
+}
+
+export interface StockShortage {
+  productId: number;
+  name: string;
+  requested: number;
+  available: number;
+}
+
+export interface FieldIssue {
+  path: string;
+  message: string;
+}
+
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: unknown };
 }

@@ -1,10 +1,11 @@
-import type { ApiErrorBody, Cart, Product } from './types';
+import type { ApiErrorBody, Cart, Customer, Order, Product } from './types';
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -20,7 +21,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const error = (body as ApiErrorBody | null)?.error;
-    throw new ApiError(res.status, error?.code ?? 'UNKNOWN_ERROR', error?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(
+      res.status,
+      error?.code ?? 'UNKNOWN_ERROR',
+      error?.message ?? `Request failed (${res.status})`,
+      error?.details,
+    );
   }
   return (body as { data: T }).data;
 }
@@ -38,4 +44,7 @@ export const api = {
   setQuantity: (productId: number, quantity: number) =>
     request<Cart>(`/api/cart/items/${productId}`, json('PUT', { quantity })),
   removeFromCart: (productId: number) => request<Cart>(`/api/cart/items/${productId}`, json('DELETE')),
+
+  placeOrder: (customer: Customer) => request<Order>('/api/orders', json('POST', customer)),
+  getOrder: (orderId: string) => request<Order>(`/api/orders/${orderId}`),
 };

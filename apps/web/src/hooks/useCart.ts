@@ -2,7 +2,8 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { api } from '../api/client';
 import type { Cart } from '../api/types';
 
-const CART_KEY = ['cart'] as const;
+export const CART_KEY = ['cart'] as const;
+export const CART_MUTATION_SCOPE = { id: 'cart' };
 
 export function useCart() {
   return useQuery({ queryKey: CART_KEY, queryFn: api.getCart });
@@ -15,7 +16,7 @@ function useCartMutation<Vars>(action: (vars: Vars) => Promise<Cart>) {
 
   return useMutation({
     mutationKey: CART_KEY,
-    scope: { id: 'cart' },
+    scope: CART_MUTATION_SCOPE,
     mutationFn: action,
     onSuccess: (cart) => queryClient.setQueryData(CART_KEY, cart),
   });

@@ -2,13 +2,13 @@
 
 A small full-stack e-commerce app with a Christmas & New Year catalog: browse products, manage a cart, and place orders.
 
-> **Status:** catalog, cart and checkout API are done. The checkout page is in progress.
+> **Status:** the full flow works: catalog → cart → checkout → order confirmation, plus order statuses in the API.
 
 ## Tech stack
 
 | Layer      | Technology                                   |
 |------------|----------------------------------------------|
-| Frontend   | React 19, Vite, TypeScript                   |
+| Frontend   | React 19, Vite, TypeScript, TanStack Query, React Router |
 | Backend    | Node.js, TypeScript, Express 5               |
 | Database   | PostgreSQL 17 (Docker)                       |
 | ORM        | Prisma 7 (migrations + seed)                 |
@@ -66,6 +66,16 @@ pnpm dev:web
 Open **http://localhost:5173**. Vite forwards every `/api/*` and `/images/*` request to the backend on port 3000, so no CORS setup is needed.
 
 To start the API and the frontend together in one terminal, run `pnpm dev`.
+
+### Pages
+
+| Path | Page |
+|------|------|
+| `/` | Product catalog. "Add to cart" opens a toast; the cart icon opens the cart panel. |
+| `/checkout` | Name and email form next to the order summary. Validated in the browser and again on the server. |
+| `/orders/:orderId` | Order confirmation: order number, status, items and totals. Safe to reload or bookmark. |
+
+If an item sells out while the visitor is on the checkout page, placing the order shows which items are short and how many are left, with a button to update the cart. Nothing is charged or reserved in that case.
 
 ## API
 

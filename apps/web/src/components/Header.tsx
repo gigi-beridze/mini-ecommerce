@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { CartIcon } from './icons';
 
 interface HeaderProps {
@@ -9,7 +10,9 @@ export function Header({ itemCount, onCartClick }: HeaderProps) {
   return (
     <header className="header">
       <div className="container header-inner">
-        <h1 className="logo">New Year Shop</h1>
+        <Link to="/" className="logo">
+          New Year Shop
+        </Link>
         <button
           type="button"
           className="cart-button"
