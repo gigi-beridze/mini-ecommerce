@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { cartRouter } from './routes/cart.js';
+import { ordersRouter } from './routes/orders.js';
 import { productsRouter } from './routes/products.js';
 
 // apps/api/public: works from both src/ (dev) and dist/ (build), since both sit next to it.
@@ -29,6 +30,7 @@ export function createApp() {
 
   app.use('/api/products', productsRouter);
   app.use('/api/cart', cartRouter);
+  app.use('/api/orders', ordersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
