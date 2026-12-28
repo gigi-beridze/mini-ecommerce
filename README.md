@@ -2,7 +2,7 @@
 
 A small full-stack e-commerce app with a Christmas & New Year catalog: browse products, manage a cart, and place orders.
 
-> **Status:** product catalog and cart (API + UI) are done. Checkout is in progress.
+> **Status:** catalog, cart and checkout API are done. The checkout page is in progress.
 
 ## Tech stack
 
@@ -81,16 +81,20 @@ To start the API and the frontend together in one terminal, run `pnpm dev`.
 | DELETE | `/api/cart/items/:productId` | Remove one product |
 | DELETE | `/api/cart/items`    | Empty the cart |
 
-The cart endpoints work on the **visitor's own cart**, identified by the `cart_id` cookie, so no cart id appears in the URL.
+| POST   | `/api/orders`        | Place an order from the visitor's cart `{ customerName, customerEmail }` → 201 |
+| GET    | `/api/orders/:orderId` | Get an order with its items and totals |
+| PATCH  | `/api/orders/:orderId/status` | Change the status `{ status }` (see order statuses below) |
+
+The cart endpoints and `POST /api/orders` work on the **visitor's own cart**, identified by the `cart_id` cookie, so no cart id appears in the URL.
 
 Successful responses look like `{ "data": ... }`. Errors look like
 `{ "error": { "code": "INSUFFICIENT_STOCK", "message": "...", "details": { ... } } }`.
 
 | Status | When |
 |--------|------|
-| 400 | Invalid input (`VALIDATION_ERROR`) or malformed JSON (`INVALID_JSON`) |
-| 404 | Unknown product or route (`PRODUCT_NOT_FOUND`, `ROUTE_NOT_FOUND`) |
-| 409 | Not enough stock (`INSUFFICIENT_STOCK`) or more than 99 of one product (`QUANTITY_LIMIT_EXCEEDED`) |
+| 400 | Invalid input (`VALIDATION_ERROR`), malformed JSON (`INVALID_JSON`) or checkout with an empty cart (`CART_EMPTY`) |
+| 404 | Unknown product, order or route (`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`, `ROUTE_NOT_FOUND`) |
+| 409 | Not enough stock (`INSUFFICIENT_STOCK`), more than 99 of one product (`QUANTITY_LIMIT_EXCEEDED`) or a status change that isn't allowed (`INVALID_STATUS_TRANSITION`) |
 
 ### Cart rules
 
@@ -118,6 +122,31 @@ Successful responses look like `{ "data": ... }`. Errors look like
 | `pnpm test`                              | Run all tests (needs the database running)     |
 | `pnpm --filter @mini-ecommerce/api build` | Compile the API to `apps/api/dist`             |
 
+### Checkout
+
+`POST /api/orders` runs in **one database transaction**, so either the whole order is placed or nothing changes:
+
+1. **Lock the cart row** (`SELECT … FOR UPDATE`). If the same cart is submitted twice at once, the second request waits, then finds the cart empty and gets `CART_EMPTY`, so no duplicate order is created.
+2. **Decrement stock atomically** for each item: `UPDATE products SET stock = stock - qty WHERE id = … AND stock >= qty`. If no row is updated, there isn't enough stock. Because the check and the decrement are one statement, two buyers can never both get the last item. Items are processed in product-id order, so concurrent checkouts lock rows in the same order and can't deadlock.
+3. If any item is short, the transaction is **rolled back** and the response is `409 INSUFFICIENT_STOCK`, listing every short item with the quantity still available.
+4. **Price the order from database prices**, with the same `calculateTotals()` the cart uses. The client sends only a name and an email; any other fields (prices, totals, items) are ignored.
+5. **Save the order and a snapshot of each item** (name, unit price, quantity, line total), so later product changes never affect past orders.
+6. **Empty the cart.**
+
+The database adds a last line of defense with CHECK constraints: stock can't go negative, and `line_total = unit_price × quantity` and `total = subtotal + shipping` must hold.
+
+### Order statuses
+
+```
+PENDING ──▶ PAID ──▶ SHIPPED
+   │          │
+   └──────────┴──▶ CANCELLED   (puts the items back in stock)
+```
+
+New orders start as `PENDING`. `SHIPPED` and `CANCELLED` are final, and any other change returns `409 INVALID_STATUS_TRANSITION` with the allowed next statuses. The status change locks the order row, so cancelling twice at the same moment restocks only once.
+
+`PATCH /api/orders/:orderId/status` stands in for what a payment provider and a warehouse system would do. It has no authentication, because user accounts are out of scope for this assignment.
+
 ## Tests
 
 ```bash
@@ -130,6 +159,10 @@ The tests use a **separate database, `shop_test`**, which is created and migrate
 - `tests/pricing.test.ts`: unit tests for subtotal, shipping and total
 - `tests/products.test.ts`: product API
 - `tests/cart.test.ts`: the cart cookie and the whole cart API (add, update, remove, clear, stock limits, validation, server-side prices)
+- `tests/orders.test.ts`: checkout, rollback when stock runs out, server-side prices, price snapshots, order statuses and restocking
+  - **concurrency:** 10 buyers check out the last 5 items at the same moment, and exactly 5 orders are placed with stock ending at 0
+  - **double submit:** the same cart checked out twice at once creates only one order
+- `tests/order-status.test.ts`: unit tests for the allowed status transitions
 
 To use a different test database, set `TEST_DATABASE_URL`.
 
