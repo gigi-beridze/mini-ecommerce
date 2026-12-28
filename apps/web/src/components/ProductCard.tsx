@@ -3,6 +3,7 @@ import { useDebouncedAddToCart } from '../hooks/useDebouncedAddToCart';
 import { formatMoney } from '../lib/money';
 import { useToast } from '../toast/context';
 import { ProductImage } from './ProductImage';
+import { Spinner } from './Spinner';
 
 interface ProductCardProps {
   product: Product;
@@ -51,7 +52,7 @@ export function ProductCard({ product, quantityInCart, onViewCart }: ProductCard
         >
           {isBusy ? (
             <span className="button-loading">
-              <span className="spinner" aria-hidden="true" />
+              <Spinner />
               {pendingQuantity > 1 ? `Adding ${pendingQuantity}…` : 'Adding…'}
             </span>
           ) : outOfStock ? (
