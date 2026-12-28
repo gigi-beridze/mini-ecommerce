@@ -1,0 +1,121 @@
+# Mini E-commerce Checkout
+
+A small full-stack e-commerce app: browse products, manage a cart, and place orders.
+
+> **Status:** backend setup and database schema are done. The API endpoints and the frontend are in progress.
+
+## Tech stack
+
+| Layer      | Technology                                   |
+|------------|----------------------------------------------|
+| Backend    | Node.js, TypeScript, Express 5               |
+| Database   | PostgreSQL 17 (Docker)                       |
+| ORM        | Prisma 7 (migrations + seed)                 |
+| Validation | Zod                                          |
+| Tests      | Vitest, Supertest                            |
+| Tooling    | pnpm workspaces                              |
+
+## Prerequisites
+
+- **Node.js 22+** (the project uses 26; with nvm, run `nvm use`)
+- **pnpm** (`corepack enable` sets up the version pinned in `package.json`)
+- **Docker Desktop** (runs PostgreSQL)
+
+## Running the backend
+
+All commands run from the project root.
+
+```bash
+# 1. Install dependencies (this also generates the Prisma client)
+pnpm install
+
+# 2. Create the environment file
+cp apps/api/.env.example apps/api/.env
+
+# 3. Start PostgreSQL
+pnpm db:up
+
+# 4. Create the tables
+pnpm db:deploy
+
+# 5. Insert sample products
+pnpm db:seed
+
+# 6. Start the API (restarts automatically when files change)
+pnpm dev:api
+```
+
+The API runs at **http://localhost:3000**. To check it:
+
+```bash
+curl http://localhost:3000/health
+# {"status":"ok"}
+```
+
+To stop the database, run `pnpm db:down`. The data stays in a Docker volume.
+
+### Useful commands
+
+| Command                                  | What it does                                   |
+|------------------------------------------|------------------------------------------------|
+| `pnpm dev:api`                           | Start the API in watch mode                    |
+| `pnpm db:up` / `pnpm db:down`            | Start / stop PostgreSQL                        |
+| `pnpm db:deploy`                         | Apply all migrations                           |
+| `pnpm db:migrate`                        | Create a new migration after editing the schema |
+| `pnpm db:seed`                           | Insert or update sample products (safe to run again) |
+| `pnpm db:studio`                         | Open Prisma Studio to browse the data          |
+| `pnpm test`                              | Run all tests                                  |
+| `pnpm --filter @mini-ecommerce/api build` | Compile the API to `apps/api/dist`             |
+
+### Environment variables (`apps/api/.env`)
+
+| Variable       | Default                                                   |
+|----------------|-----------------------------------------------------------|
+| `NODE_ENV`     | `development`                                             |
+| `PORT`         | `3000`                                                    |
+| `DATABASE_URL` | `postgresql://shop:shop@localhost:5432/shop?schema=public` |
+
+## Project structure
+
+```
+mini-ecommerce/
+├── apps/
+│   └── api/
+│       ├── prisma/
+│       │   ├── schema.prisma      # data model
+│       │   ├── migrations/        # SQL migrations (committed)
+│       │   └── seed.ts            # sample products
+│       ├── src/
+│       │   ├── config/env.ts      # environment validation
+│       │   ├── lib/prisma.ts      # database client
+│       │   ├── app.ts             # Express app
+│       │   └── server.ts          # entry point
+│       └── prisma.config.ts
+├── docker-compose.yml
+└── pnpm-workspace.yaml
+```
+
+## Data model
+
+```
+products ──< cart_items >── carts
+    │
+    └──────< order_items >── orders
+```
+
+| Table         | Purpose                                                        |
+|---------------|----------------------------------------------------------------|
+| `products`    | Catalog: name, price, stock                                    |
+| `carts`       | Anonymous cart, identified by a UUID                           |
+| `cart_items`  | Products in a cart and their quantity                          |
+| `orders`      | Placed orders: customer, totals, status                        |
+| `order_items` | Copy of each product's name and price at the time of purchase  |
+
+## Design decisions
+
+- **No user accounts.** The assignment doesn't require authentication. Carts are anonymous and the frontend keeps the cart ID; orders store the customer's name and email. A `userId` could be added later.
+- **Money is stored as integer cents** (`8999` = $89.99) to avoid floating-point rounding errors.
+- **Order items store a copy of the product's name and price**, so later price changes don't affect past orders.
+- **The database enforces the business rules** with CHECK constraints: stock can't go negative, quantities must be positive, and order totals must add up. These hold even if the application code has a bug.
+- **Cart and order IDs are UUIDs**, because without login a sequential ID like `/carts/5` would be easy to guess.
+- **A product that has been ordered can't be deleted** (`ON DELETE RESTRICT`), which protects order history.
