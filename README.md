@@ -2,12 +2,13 @@
 
 A small full-stack e-commerce app: browse products, manage a cart, and place orders.
 
-> **Status:** backend setup and database schema are done. The API endpoints and the frontend are in progress.
+> **Status:** database schema, product API and product catalog page are done. Cart and checkout are in progress.
 
 ## Tech stack
 
 | Layer      | Technology                                   |
 |------------|----------------------------------------------|
+| Frontend   | React 19, Vite, TypeScript                   |
 | Backend    | Node.js, TypeScript, Express 5               |
 | Database   | PostgreSQL 17 (Docker)                       |
 | ORM        | Prisma 7 (migrations + seed)                 |
@@ -54,11 +55,33 @@ curl http://localhost:3000/health
 
 To stop the database, run `pnpm db:down`. The data stays in a Docker volume.
 
+## Running the frontend
+
+With the API running, open a second terminal:
+
+```bash
+pnpm dev:web
+```
+
+Open **http://localhost:5173**. Vite forwards every `/api/*` request to the backend on port 3000, so no CORS setup is needed.
+
+To start the API and the frontend together in one terminal, run `pnpm dev`.
+
+## API
+
+| Method | Endpoint             | Description          |
+|--------|----------------------|----------------------|
+| GET    | `/health`            | API and database check |
+| GET    | `/api/products`      | List all products    |
+| GET    | `/api/products/:id`  | Get one product (404 if it doesn't exist) |
+
 ### Useful commands
 
 | Command                                  | What it does                                   |
 |------------------------------------------|------------------------------------------------|
+| `pnpm dev`                               | Start the API and the frontend together        |
 | `pnpm dev:api`                           | Start the API in watch mode                    |
+| `pnpm dev:web`                           | Start the frontend (http://localhost:5173)     |
 | `pnpm db:up` / `pnpm db:down`            | Start / stop PostgreSQL                        |
 | `pnpm db:deploy`                         | Apply all migrations                           |
 | `pnpm db:migrate`                        | Create a new migration after editing the schema |
@@ -80,6 +103,10 @@ To stop the database, run `pnpm db:down`. The data stays in a Docker volume.
 ```
 mini-ecommerce/
 ├── apps/
+│   ├── web/                       # React frontend
+│   │   ├── src/api/               # fetch client + API types
+│   │   ├── src/components/        # UI components
+│   │   └── vite.config.ts         # dev server + /api proxy
 │   └── api/
 │       ├── prisma/
 │       │   ├── schema.prisma      # data model
@@ -88,6 +115,7 @@ mini-ecommerce/
 │       ├── src/
 │       │   ├── config/env.ts      # environment validation
 │       │   ├── lib/prisma.ts      # database client
+│       │   ├── routes/            # HTTP endpoints
 │       │   ├── app.ts             # Express app
 │       │   └── server.ts          # entry point
 │       └── prisma.config.ts

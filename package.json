@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "pnpm -r --parallel dev",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:deploy": "pnpm --filter @mini-ecommerce/api db:deploy",
@@ -13,6 +14,7 @@
     "db:seed": "pnpm --filter @mini-ecommerce/api db:seed",
     "db:studio": "pnpm --filter @mini-ecommerce/api db:studio",
     "dev:api": "pnpm --filter @mini-ecommerce/api dev",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "dev:web": "pnpm --filter @mini-ecommerce/web dev"
   }
 }
