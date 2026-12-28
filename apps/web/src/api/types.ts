@@ -1,4 +1,3 @@
-// Mirrors the JSON the backend returns.
 export interface Product {
   id: number;
   sku: string;

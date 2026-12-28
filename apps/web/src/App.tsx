@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from './api/client';
 import type { Product } from './api/types';
+import { CartIcon } from './components/CartIcon';
 import { ProductCard } from './components/ProductCard';
+import { Snowfall } from './components/Snowfall';
 
 type State =
   | { status: 'loading' }
@@ -12,8 +14,6 @@ export function App() {
   const [state, setState] = useState<State>({ status: 'loading' });
 
   useEffect(() => {
-    // "ignore" prevents setting state if the component unmounts mid-request
-    // (and StrictMode's double-run in development).
     let ignore = false;
     api
       .getProducts()
@@ -26,10 +26,14 @@ export function App() {
 
   return (
     <>
+      <Snowfall />
       <header className="header">
         <div className="container header-inner">
-          <h1 className="logo">Mini Shop</h1>
-          <span className="cart-link">Cart (0)</span>
+          <h1 className="logo">New Year Shop</h1>
+          <button type="button" className="cart-button" aria-label="Cart, 0 items">
+            <CartIcon />
+            <span className="cart-count">0</span>
+          </button>
         </div>
       </header>
 
