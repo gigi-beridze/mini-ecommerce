@@ -94,7 +94,6 @@ export function CheckoutForm({ totalCents, submitting, disabled, serverErrors, o
           `Place order · ${formatMoney(totalCents)}`
         )}
       </button>
-      <p className="checkout-note">No payment needed — this is a demo shop.</p>
     </form>
   );
 }

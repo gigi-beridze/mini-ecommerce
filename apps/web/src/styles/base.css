@@ -1,0 +1,50 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+main.container {
+  position: relative;
+  padding-bottom: 64px;
+}
+
+.message {
+  color: var(--color-text-muted);
+}
+
+.message-error {
+  color: var(--color-danger-text);
+}
+
+.inline-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-danger-text);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 16px;
+  }
+}
