@@ -2,7 +2,7 @@
 
 A small full-stack e-commerce app with a Christmas & New Year catalog: browse products, manage a cart, and place orders.
 
-> **Status:** database schema, product API and product catalog page are done. Cart and checkout are in progress.
+> **Status:** product catalog (API + page) and cart API are done. Cart page and checkout are in progress.
 
 ## Tech stack
 
@@ -75,6 +75,29 @@ To start the API and the frontend together in one terminal, run `pnpm dev`.
 | GET    | `/api/products`      | List all products    |
 | GET    | `/api/products/:id`  | Get one product (404 if it doesn't exist) |
 | GET    | `/images/products/*` | Product image files  |
+| POST   | `/api/carts`         | Create an empty cart |
+| GET    | `/api/carts/:cartId` | Get a cart with items, subtotal, shipping and total |
+| POST   | `/api/carts/:cartId/items` | Add to cart `{ productId, quantity? }` (adds to the existing quantity; default 1) |
+| PUT    | `/api/carts/:cartId/items/:productId` | Set the exact quantity `{ quantity }` (`0` removes the item) |
+| DELETE | `/api/carts/:cartId/items/:productId` | Remove one product |
+| DELETE | `/api/carts/:cartId/items` | Empty the cart |
+
+Successful responses look like `{ "data": ... }`. Errors look like
+`{ "error": { "code": "INSUFFICIENT_STOCK", "message": "...", "details": { ... } } }`.
+
+| Status | When |
+|--------|------|
+| 400 | Invalid input (`VALIDATION_ERROR`) or malformed JSON (`INVALID_JSON`) |
+| 404 | Unknown cart, product or route (`CART_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `ROUTE_NOT_FOUND`) |
+| 409 | Not enough stock (`INSUFFICIENT_STOCK`) or more than 99 of one product (`QUANTITY_LIMIT_EXCEEDED`) |
+
+### Cart rules
+
+- The client sends only product ids and quantities. **Prices always come from the database**, and totals are calculated on the server every time the cart is read.
+- **Total = subtotal + shipping.** Shipping is $4.99, and free for orders of $50 or more (and for an empty cart).
+- A cart can't hold more of a product than is in stock. Adding to the cart checks the new total quantity in the same transaction, so a rejected add leaves the cart unchanged.
+- Stock is **not reserved** by the cart. It is checked again, and decremented, when the order is placed.
+
 
 ### Useful commands
 
@@ -88,8 +111,23 @@ To start the API and the frontend together in one terminal, run `pnpm dev`.
 | `pnpm db:migrate`                        | Create a new migration after editing the schema |
 | `pnpm db:seed`                           | Insert or update sample products (safe to run again) |
 | `pnpm db:studio`                         | Open Prisma Studio to browse the data          |
-| `pnpm test`                              | Run all tests                                  |
+| `pnpm test`                              | Run all tests (needs the database running)     |
 | `pnpm --filter @mini-ecommerce/api build` | Compile the API to `apps/api/dist`             |
+
+## Tests
+
+```bash
+pnpm db:up    # tests need PostgreSQL running
+pnpm test
+```
+
+The tests use a **separate database, `shop_test`**, which is created and migrated automatically on the first run. Your development data is never touched. Each test starts from an empty database.
+
+- `tests/pricing.test.ts`: unit tests for subtotal, shipping and total
+- `tests/products.test.ts`: product API
+- `tests/carts.test.ts`: the whole cart API (add, update, remove, clear, stock limits, validation, server-side prices)
+
+To use a different test database, set `TEST_DATABASE_URL`.
 
 ### Environment variables (`apps/api/.env`)
 
@@ -116,8 +154,10 @@ mini-ecommerce/
 │       ├── public/images/         # product photos (served at /images/*)
 │       ├── src/
 │       │   ├── config/env.ts      # environment validation
-│       │   ├── lib/prisma.ts      # database client
-│       │   ├── routes/            # HTTP endpoints
+│       │   ├── routes/            # HTTP endpoints (validate input, call services)
+│       │   ├── services/          # business logic: cart rules, pricing
+│       │   ├── middleware/        # error handler
+│       │   ├── lib/               # Prisma client, errors, validation helper
 │       │   ├── app.ts             # Express app
 │       │   └── server.ts          # entry point
 │       └── prisma.config.ts
