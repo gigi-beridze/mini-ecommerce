@@ -1,18 +1,25 @@
 import { prisma } from '../src/lib/prisma.js';
 
-// Idempotent seed: upsert by SKU, so running it twice doesn't duplicate products.
-// A few products have deliberately low stock to demo inventory limits.
+// Cozy New Year 2027 & Christmas gift shop.
+// Idempotent: upsert by SKU, so running the seed twice doesn't duplicate products.
+// A few products have deliberately low or zero stock to demo inventory limits.
+// Images are files on the backend (apps/api/public/images/products), served at /images/products/*.
+// The database stores only the URL.
+const img = (file: string) => `/images/products/${file}.jpg`;
+
 const products = [
-  { sku: 'KB-001', name: 'Mechanical Keyboard', description: 'Hot-swappable 75% keyboard with brown switches.', priceCents: 8999, stock: 25 },
-  { sku: 'MS-001', name: 'Wireless Mouse', description: 'Ergonomic mouse, 70-day battery life.', priceCents: 3999, stock: 40 },
-  { sku: 'MN-001', name: '27" 4K Monitor', description: 'IPS panel, USB-C with 65W power delivery.', priceCents: 32999, stock: 8 },
-  { sku: 'HP-001', name: 'Noise-Cancelling Headphones', description: 'Over-ear, 30h battery.', priceCents: 19999, stock: 12 },
-  { sku: 'WC-001', name: '1080p Webcam', description: 'Auto-focus webcam with privacy shutter.', priceCents: 5999, stock: 30 },
-  { sku: 'DK-001', name: 'USB-C Dock', description: '11-in-1 dock with dual HDMI.', priceCents: 12999, stock: 3 },
-  { sku: 'LS-001', name: 'Laptop Stand', description: 'Aluminium, adjustable height.', priceCents: 2999, stock: 50 },
-  { sku: 'MP-001', name: 'Desk Mat XL', description: '90x40cm stitched-edge desk mat.', priceCents: 1999, stock: 60 },
-  { sku: 'MC-001', name: 'USB Microphone', description: 'Cardioid condenser mic for streaming.', priceCents: 9999, stock: 1 },
-  { sku: 'CB-001', name: 'Braided USB-C Cable (2m)', description: '100W, USB 3.2 Gen 2.', priceCents: 1499, stock: 0 },
+  { sku: 'NP-GLOBE-01', name: 'Snowy Village Snow Globe', description: 'Shake it and watch the snow fall over a tiny glowing village.', priceCents: 2999, stock: 15, imageUrl: img('snow-globe') },
+  { sku: 'NP-COCOA-01', name: 'Cozy Cocoa Mug & Marshmallows', description: 'Chunky ceramic mug with a bag of mini marshmallows. Blanket not included.', priceCents: 1999, stock: 40, imageUrl: img('cocoa-mug') },
+  { sku: 'NP-TEDDY-01', name: 'Cuddly Christmas Teddy', description: 'Super-soft 30 cm teddy bear. The best hugger at the North Pole.', priceCents: 2499, stock: 3, imageUrl: img('teddy-bear') },
+  { sku: 'NP-SWTR-01', name: 'Reindeer Knit Sweater', description: 'Chunky, warm and proudly festive. Unisex fit.', priceCents: 4499, stock: 12, imageUrl: img('reindeer-sweater') },
+  { sku: 'NP-LIGHT-01', name: 'Fairy Lights in a Jar', description: '100 warm-white micro LEDs in a glass jar. A tiny jar of magic.', priceCents: 1499, stock: 50, imageUrl: img('fairy-lights') },
+  { sku: 'NP-FLUTE-01', name: 'Golden Champagne Flutes', description: 'Set of 2 gold-rimmed glasses for the midnight toast.', priceCents: 3499, stock: 20, imageUrl: img('champagne-flutes') },
+  { sku: 'NP-SPARK-01', name: 'Golden Sparklers', description: 'Pack of 20 long-burning sparklers for New Year\'s Eve.', priceCents: 799, stock: 60, imageUrl: img('sparklers') },
+  { sku: 'NP-WRTH-01', name: 'Winter Berry Door Wreath', description: 'Pine, pinecones and red berries to welcome every guest.', priceCents: 3999, stock: 8, imageUrl: img('door-wreath') },
+  { sku: 'NP-GHOUSE-01', name: 'Gingerbread House Kit', description: 'Pre-baked walls, icing and candy. Build it, decorate it, eat it.', priceCents: 2199, stock: 1, imageUrl: img('gingerbread-house') },
+  { sku: 'NP-SOCKS-01', name: 'Fair Isle Christmas Socks', description: 'Soft knit socks with tiny trees and snowflakes, for movie nights by the fire.', priceCents: 999, stock: 70, imageUrl: img('cozy-socks') },
+  { sku: 'NP-BAUB-01', name: 'Glitter Bauble Set', description: '24 shatterproof baubles in red, green and gold, glossy and glittery.', priceCents: 2499, stock: 25, imageUrl: img('baubles') },
+  { sku: 'NP-PARTY-01', name: 'New Year 2027 Party Box', description: 'Gold streamers, star confetti, poppers and a "Happy New Year" banner for 10 guests.', priceCents: 2799, stock: 0, imageUrl: img('party-box') },
 ];
 
 async function main() {
@@ -23,7 +30,17 @@ async function main() {
       create: p,
     });
   }
-  console.log(`Seeded ${products.length} products`);
+
+  // Remove products that are no longer in the catalog, but never ones that
+  // appear in an order: order history must stay intact.
+  const removed = await prisma.product.deleteMany({
+    where: {
+      sku: { notIn: products.map((p) => p.sku) },
+      orderItems: { none: {} },
+    },
+  });
+
+  console.log(`Seeded ${products.length} products (removed ${removed.count} old ones)`);
 }
 
 main()

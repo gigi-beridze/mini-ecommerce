@@ -1,6 +1,6 @@
-# Mini E-commerce Checkout
+# New Year Shop: Mini E-commerce Checkout
 
-A small full-stack e-commerce app: browse products, manage a cart, and place orders.
+A small full-stack e-commerce app with a Christmas & New Year catalog: browse products, manage a cart, and place orders.
 
 > **Status:** database schema, product API and product catalog page are done. Cart and checkout are in progress.
 
@@ -63,7 +63,7 @@ With the API running, open a second terminal:
 pnpm dev:web
 ```
 
-Open **http://localhost:5173**. Vite forwards every `/api/*` request to the backend on port 3000, so no CORS setup is needed.
+Open **http://localhost:5173**. Vite forwards every `/api/*` and `/images/*` request to the backend on port 3000, so no CORS setup is needed.
 
 To start the API and the frontend together in one terminal, run `pnpm dev`.
 
@@ -74,6 +74,7 @@ To start the API and the frontend together in one terminal, run `pnpm dev`.
 | GET    | `/health`            | API and database check |
 | GET    | `/api/products`      | List all products    |
 | GET    | `/api/products/:id`  | Get one product (404 if it doesn't exist) |
+| GET    | `/images/products/*` | Product image files  |
 
 ### Useful commands
 
@@ -112,6 +113,7 @@ mini-ecommerce/
 │       │   ├── schema.prisma      # data model
 │       │   ├── migrations/        # SQL migrations (committed)
 │       │   └── seed.ts            # sample products
+│       ├── public/images/         # product photos (served at /images/*)
 │       ├── src/
 │       │   ├── config/env.ts      # environment validation
 │       │   ├── lib/prisma.ts      # database client
@@ -147,3 +149,5 @@ products ──< cart_items >── carts
 - **The database enforces the business rules** with CHECK constraints: stock can't go negative, quantities must be positive, and order totals must add up. These hold even if the application code has a bug.
 - **Cart and order IDs are UUIDs**, because without login a sequential ID like `/carts/5` would be easy to guess.
 - **A product that has been ordered can't be deleted** (`ON DELETE RESTRICT`), which protects order history.
+- **Product images are files on the backend, and the database stores only their URL** (`products.image_url`). The API serves them at `/images/products/*`. Storing image bytes in the database would bloat it and slow every request; in production the same column could point to S3 or a CDN without code changes.
+- **Product photos are free-license (Unsplash License).** See [apps/api/IMAGE_CREDITS.md](apps/api/IMAGE_CREDITS.md).
