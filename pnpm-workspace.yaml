@@ -1,2 +1,10 @@
 packages:
   - apps/*
+
+# Dependencies allowed to run install scripts (pnpm blocks them by default).
+#   prisma, @prisma/engines: download the engine used by migrations
+#   esbuild: installs its native binary (used by tsx to run TypeScript)
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
