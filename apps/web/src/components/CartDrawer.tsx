@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useCart } from '../hooks/useCart';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCart, useIsCartSaving } from '../hooks/useCart';
 import { formatMoney } from '../lib/money';
 import { CartLine } from './CartLine';
 import { CloseIcon } from './icons';
@@ -11,6 +11,19 @@ interface CartDrawerProps {
 
 export function CartDrawer({ open, onClose }: CartDrawerProps) {
   const cart = useCart();
+  const requestInFlight = useIsCartSaving();
+  const [linesSaving, setLinesSaving] = useState<ReadonlySet<number>>(new Set());
+  const saving = requestInFlight || linesSaving.size > 0;
+
+  const handleLineSaving = useCallback((productId: number, lineSaving: boolean) => {
+    setLinesSaving((current) => {
+      if (current.has(productId) === lineSaving) return current;
+      const next = new Set(current);
+      if (lineSaving) next.add(productId);
+      else next.delete(productId);
+      return next;
+    });
+  }, []);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -68,14 +81,14 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
           {items.length > 0 && (
             <ul className="cart-lines">
               {items.map((item) => (
-                <CartLine key={item.productId} item={item} />
+                <CartLine key={item.productId} item={item} onSavingChange={handleLineSaving} />
               ))}
             </ul>
           )}
         </div>
 
         {cart.data && items.length > 0 && (
-          <footer className="drawer-footer">
+          <footer className={`drawer-footer ${saving ? 'is-saving' : ''}`} aria-busy={saving}>
             <dl className="summary">
               <div>
                 <dt>Subtotal</dt>

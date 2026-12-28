@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Cart } from '../api/types';
 
@@ -8,10 +8,14 @@ export function useCart() {
   return useQuery({ queryKey: CART_KEY, queryFn: api.getCart });
 }
 
+export const useIsCartSaving = () => useIsMutating({ mutationKey: CART_KEY }) > 0;
+
 function useCartMutation<Vars>(action: (vars: Vars) => Promise<Cart>) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: CART_KEY,
+    scope: { id: 'cart' },
     mutationFn: action,
     onSuccess: (cart) => queryClient.setQueryData(CART_KEY, cart),
   });
