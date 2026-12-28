@@ -15,6 +15,8 @@
     "db:studio": "pnpm --filter @mini-ecommerce/api db:studio",
     "dev:api": "pnpm --filter @mini-ecommerce/api dev",
     "test": "pnpm -r --if-present test",
-    "dev:web": "pnpm --filter @mini-ecommerce/web dev"
+    "dev:web": "pnpm --filter @mini-ecommerce/web dev",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build"
   }
 }

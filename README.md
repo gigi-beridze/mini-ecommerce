@@ -1,5 +1,7 @@
 # New Year Shop: Mini E-commerce Checkout
 
+[![CI/CD](https://github.com/gigi-beridze/mini-ecommerce/actions/workflows/ci.yml/badge.svg)](https://github.com/gigi-beridze/mini-ecommerce/actions/workflows/ci.yml)
+
 A small full-stack e-commerce app with a Christmas & New Year catalog: browse products, manage a cart, and place orders.
 
 > **Status:** the full flow works: catalog → cart → checkout → order confirmation, plus order statuses in the API.
@@ -30,6 +32,7 @@ A small full-stack e-commerce app with a Christmas & New Year catalog: browse pr
 | ORM        | Prisma 7 (migrations + seed)                 |
 | Validation | Zod                                          |
 | Tests      | Vitest, Supertest                            |
+| CI/CD      | GitHub Actions                               |
 | Tooling    | pnpm workspaces                              |
 
 ## Prerequisites
@@ -106,7 +109,8 @@ If an item sells out while the visitor is on the checkout page, placing the orde
 | `pnpm db:seed`                           | Insert or update sample products (safe to run again) |
 | `pnpm db:studio`                         | Open Prisma Studio to browse the data          |
 | `pnpm test`                              | Run all tests (needs the database running)     |
-| `pnpm --filter @mini-ecommerce/api build` | Compile the API to `apps/api/dist`             |
+| `pnpm typecheck`                         | Type-check the API and the frontend            |
+| `pnpm build`                             | Build the API (`apps/api/dist`) and the frontend (`apps/web/dist`) |
 
 ## API
 
@@ -192,6 +196,15 @@ The tests use a **separate database, `shop_test`**, which is created and migrate
 - `tests/order-status.test.ts`: unit tests for the allowed status transitions
 
 To use a different test database, set `TEST_DATABASE_URL`.
+
+### CI/CD
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request and every push to `main`:
+
+1. **Typecheck, test and build.** Installs dependencies from the lockfile, starts PostgreSQL 17 as a service, type-checks both apps, runs all tests, builds both apps, and checks that the migrations and seed work on a fresh database.
+2. **Package release build** (only on `main`, after step 1 passes). Builds the API and the frontend and uploads them as a downloadable artifact, ready to deploy.
+
+The same checks can be run locally with `pnpm typecheck`, `pnpm test` and `pnpm build`.
 
 ### Environment variables (`apps/api/.env`)
 
