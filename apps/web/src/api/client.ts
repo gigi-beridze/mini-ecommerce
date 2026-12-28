@@ -1,6 +1,5 @@
 import type { ApiError, Product } from './types';
 
-// Small fetch wrapper: unwraps { data } on success, throws a readable Error on failure.
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
