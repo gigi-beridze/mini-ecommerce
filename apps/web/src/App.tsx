@@ -1,55 +1,49 @@
-import { useEffect, useState } from 'react';
-import { api } from './api/client';
-import type { Product } from './api/types';
-import { CartIcon } from './components/CartIcon';
+import { useCallback, useMemo, useState } from 'react';
+import { CartDrawer } from './components/CartDrawer';
+import { Header } from './components/Header';
 import { ProductCard } from './components/ProductCard';
 import { Snowfall } from './components/Snowfall';
-
-type State =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'success'; products: Product[] };
+import { useCart } from './hooks/useCart';
+import { useProducts } from './hooks/useProducts';
 
 export function App() {
-  const [state, setState] = useState<State>({ status: 'loading' });
+  const products = useProducts();
+  const cart = useCart();
+  const [isCartOpen, setCartOpen] = useState(false);
 
-  useEffect(() => {
-    let ignore = false;
-    api
-      .getProducts()
-      .then((products) => !ignore && setState({ status: 'success', products }))
-      .catch((err: Error) => !ignore && setState({ status: 'error', message: err.message }));
-    return () => {
-      ignore = true;
-    };
-  }, []);
+  const openCart = useCallback(() => setCartOpen(true), []);
+  const closeCart = useCallback(() => setCartOpen(false), []);
+
+  const quantityInCart = useMemo(
+    () => new Map(cart.data?.items.map((item) => [item.productId, item.quantity])),
+    [cart.data],
+  );
 
   return (
     <>
       <Snowfall />
-      <header className="header">
-        <div className="container header-inner">
-          <h1 className="logo">New Year Shop</h1>
-          <button type="button" className="cart-button" aria-label="Cart, 0 items">
-            <CartIcon />
-            <span className="cart-count">0</span>
-          </button>
-        </div>
-      </header>
+      <Header itemCount={cart.data?.itemCount ?? 0} onCartClick={openCart} />
 
       <main className="container">
-        {state.status === 'loading' && <p className="message">Loading products…</p>}
-        {state.status === 'error' && (
-          <p className="message message-error">Couldn't load products: {state.message}</p>
+        {products.isPending && <p className="message">Loading products…</p>}
+        {products.isError && (
+          <p className="message message-error">Couldn't load products: {products.error.message}</p>
         )}
-        {state.status === 'success' && (
+        {products.isSuccess && (
           <div className="grid">
-            {state.products.map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {products.data.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                quantityInCart={quantityInCart.get(product.id) ?? 0}
+                onViewCart={openCart}
+              />
             ))}
           </div>
         )}
       </main>
+
+      <CartDrawer open={isCartOpen} onClose={closeCart} />
     </>
   );
 }
