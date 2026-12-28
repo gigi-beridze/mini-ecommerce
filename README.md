@@ -4,6 +4,22 @@ A small full-stack e-commerce app with a Christmas & New Year catalog: browse pr
 
 > **Status:** the full flow works: catalog → cart → checkout → order confirmation, plus order statuses in the API.
 
+## Assignment checklist
+
+| Requirement | Where |
+|---|---|
+| Browse a product catalog | `GET /api/products`, shop page `/` |
+| Add and remove items from a cart | `POST /api/cart/items`, `DELETE /api/cart/items/:productId`, cart panel |
+| Update item quantities | `PUT /api/cart/items/:productId`, − / + buttons |
+| Calculate the subtotal and total | `calculateTotals()` in `apps/api/src/services/pricing.ts` (server side) |
+| Create an order | `POST /api/orders`, `/checkout` → `/orders/:orderId` |
+| Persist orders and order items | `orders` and `order_items` tables, written in one transaction |
+| *Bonus:* inventory, no overselling | Stock checked when adding to the cart and again at checkout; `CHECK (stock >= 0)` |
+| *Bonus:* order statuses | `PENDING → PAID → SHIPPED` or `CANCELLED` (restocks), transitions enforced |
+| *Bonus:* concurrent purchases | Atomic conditional stock update + row locks, tested with 10 simultaneous buyers |
+| *Bonus:* transactions | Checkout, add to cart, status changes with restocking |
+| *Bonus:* server-side prices | The client sends only ids, quantities and contact details |
+
 ## Tech stack
 
 | Layer      | Technology                                   |
@@ -77,6 +93,21 @@ To start the API and the frontend together in one terminal, run `pnpm dev`.
 
 If an item sells out while the visitor is on the checkout page, placing the order shows which items are short and how many are left, with a button to update the cart. Nothing is charged or reserved in that case.
 
+### Useful commands
+
+| Command                                  | What it does                                   |
+|------------------------------------------|------------------------------------------------|
+| `pnpm dev`                               | Start the API and the frontend together        |
+| `pnpm dev:api`                           | Start the API in watch mode                    |
+| `pnpm dev:web`                           | Start the frontend (http://localhost:5173)     |
+| `pnpm db:up` / `pnpm db:down`            | Start / stop PostgreSQL                        |
+| `pnpm db:deploy`                         | Apply all migrations                           |
+| `pnpm db:migrate`                        | Create a new migration after editing the schema |
+| `pnpm db:seed`                           | Insert or update sample products (safe to run again) |
+| `pnpm db:studio`                         | Open Prisma Studio to browse the data          |
+| `pnpm test`                              | Run all tests (needs the database running)     |
+| `pnpm --filter @mini-ecommerce/api build` | Compile the API to `apps/api/dist`             |
+
 ## API
 
 | Method | Endpoint             | Description          |
@@ -90,7 +121,6 @@ If an item sells out while the visitor is on the checkout page, placing the orde
 | PUT    | `/api/cart/items/:productId` | Set the exact quantity `{ quantity }` (`0` removes the item) |
 | DELETE | `/api/cart/items/:productId` | Remove one product |
 | DELETE | `/api/cart/items`    | Empty the cart |
-
 | POST   | `/api/orders`        | Place an order from the visitor's cart `{ customerName, customerEmail }` → 201 |
 | GET    | `/api/orders/:orderId` | Get an order with its items and totals |
 | PATCH  | `/api/orders/:orderId/status` | Change the status `{ status }` (see order statuses below) |
@@ -106,31 +136,18 @@ Successful responses look like `{ "data": ... }`. Errors look like
 | 404 | Unknown product, order or route (`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`, `ROUTE_NOT_FOUND`) |
 | 409 | Not enough stock (`INSUFFICIENT_STOCK`), more than 99 of one product (`QUANTITY_LIMIT_EXCEEDED`) or a status change that isn't allowed (`INVALID_STATUS_TRANSITION`) |
 
+## How it works
+
 ### Cart rules
 
 - **One cart per visitor, stored in a cookie.** The cart id lives in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production) that lasts 30 days and is renewed on every change. Page scripts can't read it, and the browser sends it automatically.
 - **Carts are created lazily**, on the first add. Just visiting the shop creates nothing, so there are no empty carts in the database. If the cookie points to a cart that no longer exists, a new one is created on the next add.
-
 - The client sends only product ids and quantities. **Prices always come from the database**, and totals are calculated on the server every time the cart is read.
 - **Total = subtotal + shipping.** Shipping is $4.99, and free for orders of $50 or more (and for an empty cart).
 - A cart can't hold more of a product than is in stock. Adding to the cart checks the new total quantity in the same transaction, so a rejected add leaves the cart unchanged.
 - Stock is **not reserved** by the cart. It is checked again, and decremented, when the order is placed.
 
 
-### Useful commands
-
-| Command                                  | What it does                                   |
-|------------------------------------------|------------------------------------------------|
-| `pnpm dev`                               | Start the API and the frontend together        |
-| `pnpm dev:api`                           | Start the API in watch mode                    |
-| `pnpm dev:web`                           | Start the frontend (http://localhost:5173)     |
-| `pnpm db:up` / `pnpm db:down`            | Start / stop PostgreSQL                        |
-| `pnpm db:deploy`                         | Apply all migrations                           |
-| `pnpm db:migrate`                        | Create a new migration after editing the schema |
-| `pnpm db:seed`                           | Insert or update sample products (safe to run again) |
-| `pnpm db:studio`                         | Open Prisma Studio to browse the data          |
-| `pnpm test`                              | Run all tests (needs the database running)     |
-| `pnpm --filter @mini-ecommerce/api build` | Compile the API to `apps/api/dist`             |
 
 ### Checkout
 
@@ -191,7 +208,12 @@ mini-ecommerce/
 ├── apps/
 │   ├── web/                       # React frontend
 │   │   ├── src/api/               # fetch client + API types
-│   │   ├── src/components/        # UI components
+│   │   ├── src/pages/             # shop, checkout, order confirmation
+│   │   ├── src/components/        # product card, cart panel, checkout form, ...
+│   │   ├── src/hooks/             # data fetching and mutations (TanStack Query), debouncing
+│   │   ├── src/toast/             # toast notifications
+│   │   ├── src/lib/               # money formatting, form validation
+│   │   ├── src/styles/            # CSS, one file per feature + design tokens
 │   │   └── vite.config.ts         # dev server + /api proxy
 │   └── api/
 │       ├── prisma/
@@ -202,11 +224,12 @@ mini-ecommerce/
 │       ├── src/
 │       │   ├── config/env.ts      # environment validation
 │       │   ├── routes/            # HTTP endpoints (validate input, call services)
-│       │   ├── services/          # business logic: cart rules, pricing
+│       │   ├── services/          # business logic: cart, orders, pricing, status rules
 │       │   ├── middleware/        # error handler
-│       │   ├── lib/               # Prisma client, errors, validation helper
+│       │   ├── lib/               # Prisma client, errors, validation, cart cookie
 │       │   ├── app.ts             # Express app
 │       │   └── server.ts          # entry point
+│       ├── tests/                 # unit + API tests
 │       └── prisma.config.ts
 ├── docker-compose.yml
 └── pnpm-workspace.yaml
@@ -230,7 +253,7 @@ products ──< cart_items >── carts
 
 ## Design decisions
 
-- **No user accounts.** The assignment doesn't require authentication. Carts are anonymous and the frontend keeps the cart ID; orders store the customer's name and email. A `userId` could be added later.
+- **No user accounts.** The assignment doesn't require authentication. Carts are anonymous and identified by a cookie; orders store the customer's name and email. A `userId` could be added later.
 - **Money is stored as integer cents** (`8999` = $89.99) to avoid floating-point rounding errors.
 - **Order items store a copy of the product's name and price**, so later price changes don't affect past orders.
 - **The database enforces the business rules** with CHECK constraints: stock can't go negative, quantities must be positive, and order totals must add up. These hold even if the application code has a bug.
@@ -238,3 +261,11 @@ products ──< cart_items >── carts
 - **A product that has been ordered can't be deleted** (`ON DELETE RESTRICT`), which protects order history.
 - **Product images are files on the backend, and the database stores only their URL** (`products.image_url`). The API serves them at `/images/products/*`. Storing image bytes in the database would bloat it and slow every request; in production the same column could point to S3 or a CDN without code changes.
 - **Product photos are free-license (Unsplash License).** See [apps/api/IMAGE_CREDITS.md](apps/api/IMAGE_CREDITS.md).
+
+## Trade-offs and next steps
+
+- **Payments** are out of scope. A real shop would take payment through a provider such as Stripe and mark the order `PAID` from its webhook.
+- **The status endpoint has no authentication**, because user accounts are out of scope. In production it would be limited to staff, with an admin page.
+- **Stock is reserved only at checkout**, so an item can sell out while it sits in a cart. The checkout page explains this clearly when it happens.
+- **Frontend and end-to-end tests** are the next step: component tests with React Testing Library and a Playwright test of the full flow.
+- **Idempotency keys** for `POST /api/orders`, and a scheduled job to delete carts unused for 30 days.
