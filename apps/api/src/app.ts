@@ -1,6 +1,8 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { prisma } from './lib/prisma.js';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { cartsRouter } from './routes/carts.js';
 import { productsRouter } from './routes/products.js';
 
 // apps/api/public: works from both src/ (dev) and dist/ (build), since both sit next to it.
@@ -24,6 +26,10 @@ export function createApp() {
   });
 
   app.use('/api/products', productsRouter);
+  app.use('/api/carts', cartsRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
