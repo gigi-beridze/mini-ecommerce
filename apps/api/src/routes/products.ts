@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { NotFoundError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
+import { parse } from '../lib/validate.js';
 
 export const productsRouter = Router();
 
-// Fields we expose publicly (no internal timestamps).
 const productSelect = {
   id: true,
   sku: true,
@@ -15,32 +16,20 @@ const productSelect = {
   imageUrl: true,
 } as const;
 
-// GET /api/products: the whole catalog (small, so no pagination yet)
+const productParams = z.object({
+  id: z.coerce.number().int().positive('Product id must be a positive integer'),
+});
+
+// GET /api/products
 productsRouter.get('/', async (_req, res) => {
-  const products = await prisma.product.findMany({
-    select: productSelect,
-    orderBy: { id: 'asc' },
-  });
+  const products = await prisma.product.findMany({ select: productSelect, orderBy: { id: 'asc' } });
   res.json({ data: products });
 });
 
 // GET /api/products/:id
-const idParam = z.object({ id: z.coerce.number().int().positive() });
-
 productsRouter.get('/:id', async (req, res) => {
-  const parsed = idParam.safeParse(req.params);
-  if (!parsed.success) {
-    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Product id must be a positive integer' } });
-    return;
-  }
-
-  const product = await prisma.product.findUnique({
-    where: { id: parsed.data.id },
-    select: productSelect,
-  });
-  if (!product) {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Product not found' } });
-    return;
-  }
+  const { id } = parse(productParams, req.params);
+  const product = await prisma.product.findUnique({ where: { id }, select: productSelect });
+  if (!product) throw new NotFoundError('Product not found', 'PRODUCT_NOT_FOUND');
   res.json({ data: product });
 });
