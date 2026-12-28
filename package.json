@@ -1,16 +1,18 @@
 {
   "name": "mini-ecommerce",
   "private": true,
-  "workspaces": [
-    "apps/*"
-  ],
+  "packageManager": "pnpm@12.8.1",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
-    "dev:api": "npm run dev -w apps/api",
-    "test": "npm run test --workspaces --if-present"
+    "db:deploy": "pnpm --filter @mini-ecommerce/api db:deploy",
+    "db:migrate": "pnpm --filter @mini-ecommerce/api db:migrate",
+    "db:seed": "pnpm --filter @mini-ecommerce/api db:seed",
+    "db:studio": "pnpm --filter @mini-ecommerce/api db:studio",
+    "dev:api": "pnpm --filter @mini-ecommerce/api dev",
+    "test": "pnpm -r --if-present test"
   }
 }
