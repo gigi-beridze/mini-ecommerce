@@ -2,7 +2,11 @@ import supertest from 'supertest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 
-export const api = supertest(createApp());
+const app = createApp();
+
+export const api = supertest(app);
+
+export const newVisitor = () => supertest.agent(app);
 
 export async function resetDatabase() {
   await prisma.$executeRawUnsafe(
@@ -22,9 +26,4 @@ export function createProduct(overrides: Partial<{ name: string; priceCents: num
       stock: overrides.stock ?? 10,
     },
   });
-}
-
-export async function createCart(): Promise<string> {
-  const res = await api.post('/api/carts').expect(201);
-  return res.body.data.id;
 }

@@ -28,7 +28,7 @@ export interface CartItemView {
 }
 
 export interface CartView {
-  id: string;
+  id: string | null;
   items: CartItemView[];
   itemCount: number;
   subtotalCents: number;
@@ -61,10 +61,14 @@ function toCartView(cart: CartWithItems): CartView {
   };
 }
 
-async function assertCartExists(db: Db, cartId: string): Promise<void> {
-  const cart = await db.cart.findUnique({ where: { id: cartId }, select: { id: true } });
-  if (!cart) throw new NotFoundError('Cart not found', 'CART_NOT_FOUND');
-}
+const EMPTY_CART: CartView = {
+  id: null,
+  items: [],
+  itemCount: 0,
+  subtotalCents: 0,
+  shippingCents: 0,
+  totalCents: 0,
+};
 
 async function findProductOrThrow(db: Db, productId: number): Promise<Product> {
   const product = await db.product.findUnique({ where: { id: productId } });
@@ -91,15 +95,22 @@ function assertQuantityAllowed(product: Product, quantity: number): void {
   }
 }
 
-export async function createCart(): Promise<CartView> {
-  const cart = await prisma.cart.create({ data: {}, include: cartWithItems });
-  return toCartView(cart);
+// Reading never creates a cart: a visitor without one simply has an empty cart.
+export async function getCart(cartId: string | undefined): Promise<CartView> {
+  if (!cartId) return EMPTY_CART;
+  const cart = await prisma.cart.findUnique({ where: { id: cartId }, include: cartWithItems });
+  return cart ? toCartView(cart) : EMPTY_CART;
 }
 
-export async function getCart(cartId: string): Promise<CartView> {
-  const cart = await prisma.cart.findUnique({ where: { id: cartId }, include: cartWithItems });
-  if (!cart) throw new NotFoundError('Cart not found', 'CART_NOT_FOUND');
-  return toCartView(cart);
+// Carts are created lazily, on the first write. Returns the id of an existing cart,
+// or of a new one when the visitor has none (or it no longer exists).
+export async function ensureCart(cartId: string | undefined): Promise<string> {
+  if (cartId) {
+    const existing = await prisma.cart.findUnique({ where: { id: cartId }, select: { id: true } });
+    if (existing) return existing.id;
+  }
+  const cart = await prisma.cart.create({ data: {}, select: { id: true } });
+  return cart.id;
 }
 
 // "Add to cart": increases the quantity (or adds the product if it isn't there yet).
@@ -107,7 +118,6 @@ export async function getCart(cartId: string): Promise<CartView> {
 // exceeds the stock, the increment is rolled back.
 export async function addItem(cartId: string, productId: number, quantity: number): Promise<CartView> {
   await prisma.$transaction(async (tx) => {
-    await assertCartExists(tx, cartId);
     const product = await findProductOrThrow(tx, productId);
 
     const item = await tx.cartItem.upsert({
@@ -125,7 +135,6 @@ export async function addItem(cartId: string, productId: number, quantity: numbe
 export async function setItemQuantity(cartId: string, productId: number, quantity: number): Promise<CartView> {
   if (quantity === 0) return removeItem(cartId, productId);
 
-  await assertCartExists(prisma, cartId);
   const product = await findProductOrThrow(prisma, productId);
   assertQuantityAllowed(product, quantity);
 
@@ -138,14 +147,12 @@ export async function setItemQuantity(cartId: string, productId: number, quantit
 }
 
 // Idempotent: removing a product that isn't in the cart is not an error.
-export async function removeItem(cartId: string, productId: number): Promise<CartView> {
-  await assertCartExists(prisma, cartId);
-  await prisma.cartItem.deleteMany({ where: { cartId, productId } });
+export async function removeItem(cartId: string | undefined, productId: number): Promise<CartView> {
+  if (cartId) await prisma.cartItem.deleteMany({ where: { cartId, productId } });
   return getCart(cartId);
 }
 
-export async function clearCart(cartId: string): Promise<CartView> {
-  await assertCartExists(prisma, cartId);
-  await prisma.cartItem.deleteMany({ where: { cartId } });
+export async function clearCart(cartId: string | undefined): Promise<CartView> {
+  if (cartId) await prisma.cartItem.deleteMany({ where: { cartId } });
   return getCart(cartId);
 }
