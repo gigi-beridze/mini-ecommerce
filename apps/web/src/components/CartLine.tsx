@@ -1,20 +1,36 @@
+import { useEffect } from 'react';
 import type { CartItem } from '../api/types';
-import { useRemoveFromCart, useUpdateQuantity } from '../hooks/useCart';
+import { useRemoveFromCart } from '../hooks/useCart';
+import { useDebouncedQuantity } from '../hooks/useDebouncedQuantity';
 import { formatMoney } from '../lib/money';
 import { ProductImage } from './ProductImage';
 
-export function CartLine({ item }: { item: CartItem }) {
-  const updateQuantity = useUpdateQuantity();
+interface CartLineProps {
+  item: CartItem;
+  onSavingChange: (productId: number, saving: boolean) => void;
+}
+
+export function CartLine({ item, onSavingChange }: CartLineProps) {
   const removeItem = useRemoveFromCart();
+  const { quantity, change, cancel, isSaving, error } = useDebouncedQuantity(item.productId, item.quantity);
 
-  const busy = updateQuantity.isPending || removeItem.isPending;
-  const error = updateQuantity.error ?? removeItem.error;
-  const overStock = item.quantity > item.availableStock;
+  useEffect(() => {
+    onSavingChange(item.productId, isSaving);
+    return () => onSavingChange(item.productId, false);
+  }, [item.productId, isSaving, onSavingChange]);
 
-  const setQuantity = (quantity: number) => updateQuantity.mutate({ productId: item.productId, quantity });
+  const removing = removeItem.isPending;
+  const lineError = error ?? removeItem.error;
+  const overStock = quantity > item.availableStock;
+  const lineTotalCents = quantity === item.quantity ? item.lineTotalCents : item.unitPriceCents * quantity;
+
+  const handleRemove = () => {
+    cancel();
+    removeItem.mutate({ productId: item.productId });
+  };
 
   return (
-    <li className={`cart-line ${busy ? 'is-busy' : ''}`}>
+    <li className={`cart-line ${removing ? 'is-busy' : ''}`}>
       <ProductImage className="cart-line-image" src={item.imageUrl} name={item.name} />
 
       <div className="cart-line-info">
@@ -26,40 +42,35 @@ export function CartLine({ item }: { item: CartItem }) {
             <button
               type="button"
               aria-label={`Decrease quantity of ${item.name}`}
-              disabled={busy || item.quantity <= 1}
-              onClick={() => setQuantity(item.quantity - 1)}
+              disabled={removing || quantity <= 1}
+              onClick={() => change(quantity - 1)}
             >
               −
             </button>
-            <span aria-live="polite">{item.quantity}</span>
+            <span aria-live="polite">{quantity}</span>
             <button
               type="button"
               aria-label={`Increase quantity of ${item.name}`}
-              disabled={busy || item.quantity >= item.availableStock}
-              onClick={() => setQuantity(item.quantity + 1)}
+              disabled={removing || quantity >= item.availableStock}
+              onClick={() => change(quantity + 1)}
             >
               +
             </button>
           </div>
-          <button
-            type="button"
-            className="link-button"
-            disabled={busy}
-            onClick={() => removeItem.mutate({ productId: item.productId })}
-          >
+          <button type="button" className="link-button" disabled={removing} onClick={handleRemove}>
             Remove
           </button>
         </div>
 
         {overStock && <p className="inline-error">Only {item.availableStock} left in stock</p>}
-        {error && (
+        {lineError && (
           <p className="inline-error" role="alert">
-            {error.message}
+            {lineError.message}
           </p>
         )}
       </div>
 
-      <span className="cart-line-total">{formatMoney(item.lineTotalCents)}</span>
+      <span className={`cart-line-total ${isSaving ? 'is-saving' : ''}`}>{formatMoney(lineTotalCents)}</span>
     </li>
   );
 }
