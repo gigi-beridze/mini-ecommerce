@@ -1,0 +1,105 @@
+// Data model for the mini e-commerce checkout.
+// Conventions:
+//   - Money is stored as integer cents (never floats) to avoid rounding errors.
+//   - Table/column names are snake_case in Postgres, camelCase in TypeScript (@map / @@map).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  CANCELLED
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  sku         String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(200)
+  description String   @default("")
+  priceCents  Int      @map("price_cents")
+  stock       Int      @default(0)
+  imageUrl    String?  @map("image_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@map("products")
+}
+
+// Anonymous cart: the frontend stores the cart id (a UUID, hard to guess) in localStorage.
+model Cart {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  items CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  cartId    String   @map("cart_id") @db.Uuid
+  productId Int      @map("product_id")
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // A product appears at most once per cart; changing quantity updates this row.
+  @@unique([cartId, productId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Order {
+  id            String      @id @default(uuid()) @db.Uuid
+  status        OrderStatus @default(PENDING)
+  customerName  String      @map("customer_name") @db.VarChar(200)
+  customerEmail String      @map("customer_email") @db.VarChar(320)
+  subtotalCents Int         @map("subtotal_cents")
+  shippingCents Int         @default(0) @map("shipping_cents")
+  totalCents    Int         @map("total_cents")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  items OrderItem[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+// Snapshot of what was bought: name and price are copied at checkout time,
+// so later product edits never change historical orders.
+model OrderItem {
+  id             Int    @id @default(autoincrement())
+  orderId        String @map("order_id") @db.Uuid
+  productId      Int    @map("product_id")
+  productName    String @map("product_name") @db.VarChar(200)
+  unitPriceCents Int    @map("unit_price_cents")
+  quantity       Int
+  lineTotalCents Int    @map("line_total_cents")
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Restrict: a product that has been ordered cannot be hard-deleted.
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}

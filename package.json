@@ -1,0 +1,16 @@
+{
+  "name": "mini-ecommerce",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "dev:api": "npm run dev -w apps/api",
+    "test": "npm run test --workspaces --if-present"
+  }
+}
