@@ -8,7 +8,6 @@ const server = app.listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT}`);
 });
 
-// Graceful shutdown: stop accepting requests, finish in-flight ones, close DB pool.
 function shutdown(signal: string) {
   console.log(`${signal} received, shutting down...`);
   server.close(async () => {

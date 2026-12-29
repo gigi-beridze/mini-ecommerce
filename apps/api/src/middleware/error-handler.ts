@@ -5,7 +5,6 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(new NotFoundError(`Route ${req.method} ${req.path} not found`, 'ROUTE_NOT_FOUND'));
 };
 
-// Express 5 forwards errors from async handlers here automatically.
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
     res.status(err.status).json({
@@ -14,7 +13,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  // Client errors raised by Express itself (malformed JSON, body too large, missing static file)
   if (isHttpClientError(err)) {
     const code = err.type === 'entity.parse.failed' ? 'INVALID_JSON' : err.status === 404 ? 'NOT_FOUND' : 'BAD_REQUEST';
     res.status(err.status).json({ error: { code, message: err.message } });

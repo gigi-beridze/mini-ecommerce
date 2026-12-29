@@ -1,5 +1,3 @@
-// Errors thrown by services/routes. The error handler turns them into
-// JSON responses: { error: { code, message, details? } }.
 export class AppError extends Error {
   constructor(
     readonly status: number,
