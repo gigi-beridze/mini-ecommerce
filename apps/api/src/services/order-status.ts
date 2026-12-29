@@ -1,6 +1,5 @@
 import { OrderStatus } from '../generated/prisma/enums.js';
 
-// Allowed status changes. SHIPPED and CANCELLED are final.
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   PENDING: [OrderStatus.PAID, OrderStatus.CANCELLED],
   PAID: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],

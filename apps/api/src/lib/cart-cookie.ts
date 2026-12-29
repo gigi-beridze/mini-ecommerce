@@ -2,8 +2,6 @@ import type { CookieOptions, Request, Response } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 
-// The visitor's cart is identified by an httpOnly cookie: the browser sends it
-// automatically, and page scripts can't read or change it.
 export const CART_COOKIE = 'cart_id';
 
 const cookieOptions: CookieOptions = {

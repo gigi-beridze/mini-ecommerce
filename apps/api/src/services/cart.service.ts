@@ -36,8 +36,6 @@ export interface CartView {
   totalCents: number;
 }
 
-// Totals are computed on every read from current product prices,
-// so the cart always reflects what checkout would charge.
 function toCartView(cart: CartWithItems): CartView {
   const items = cart.items.map((item) => {
     const line = { unitPriceCents: item.product.priceCents, quantity: item.quantity };
@@ -95,15 +93,12 @@ function assertQuantityAllowed(product: Product, quantity: number): void {
   }
 }
 
-// Reading never creates a cart: a visitor without one simply has an empty cart.
 export async function getCart(cartId: string | undefined): Promise<CartView> {
   if (!cartId) return EMPTY_CART;
   const cart = await prisma.cart.findUnique({ where: { id: cartId }, include: cartWithItems });
   return cart ? toCartView(cart) : EMPTY_CART;
 }
 
-// Carts are created lazily, on the first write. Returns the id of an existing cart,
-// or of a new one when the visitor has none (or it no longer exists).
 export async function ensureCart(cartId: string | undefined): Promise<string> {
   if (cartId) {
     const existing = await prisma.cart.findUnique({ where: { id: cartId }, select: { id: true } });
@@ -112,10 +107,6 @@ export async function ensureCart(cartId: string | undefined): Promise<string> {
   const cart = await prisma.cart.create({ data: {}, select: { id: true } });
   return cart.id;
 }
-
-// "Add to cart": increases the quantity (or adds the product if it isn't there yet).
-// The increment and the stock check run in one transaction: if the new total
-// exceeds the stock, the increment is rolled back.
 export async function addItem(cartId: string, productId: number, quantity: number): Promise<CartView> {
   await prisma.$transaction(async (tx) => {
     const product = await findProductOrThrow(tx, productId);
@@ -131,7 +122,6 @@ export async function addItem(cartId: string, productId: number, quantity: numbe
   return getCart(cartId);
 }
 
-// Sets the exact quantity. 0 removes the item.
 export async function setItemQuantity(cartId: string, productId: number, quantity: number): Promise<CartView> {
   if (quantity === 0) return removeItem(cartId, productId);
 
@@ -146,7 +136,6 @@ export async function setItemQuantity(cartId: string, productId: number, quantit
   return getCart(cartId);
 }
 
-// Idempotent: removing a product that isn't in the cart is not an error.
 export async function removeItem(cartId: string | undefined, productId: number): Promise<CartView> {
   if (cartId) await prisma.cartItem.deleteMany({ where: { cartId, productId } });
   return getCart(cartId);

@@ -61,16 +61,10 @@ function toOrderView(order: OrderWithItems): OrderView {
 
 const cartEmpty = () => new BadRequestError('CART_EMPTY', 'Your cart is empty');
 
-// Checkout. Everything happens in one transaction, so either the whole order is
-// placed or nothing changes:
-//   1. lock the cart row, so a double-submitted checkout can't order the same cart twice
-//   2. decrement stock with a conditional UPDATE (stock >= quantity): atomic, so two
-//      buyers can never both get the last item
-//   3. price the order from database prices with the same rules as the cart
-//   4. save the order with a snapshot of each item, then empty the cart
 export async function placeOrder(cartId: string | undefined, customer: Customer): Promise<OrderView> {
   if (!cartId) throw cartEmpty();
-
+  
+  // from there im using acid transaction method :)
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cartId}::uuid FOR UPDATE`;
 
@@ -137,8 +131,6 @@ export async function getOrder(orderId: string): Promise<OrderView> {
   return toOrderView(order);
 }
 
-// Changes the status if the transition is allowed. Cancelling puts the items back in stock.
-// The order row is locked, so two simultaneous cancels can't restock twice.
 export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<OrderView> {
   return prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<{ status: OrderStatus }[]>`

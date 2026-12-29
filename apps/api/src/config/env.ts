@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-// Validate environment variables once at startup: fail fast with a clear
-// message instead of crashing later with "undefined is not a string".
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
