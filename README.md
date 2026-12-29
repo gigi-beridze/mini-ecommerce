@@ -1,22 +1,11 @@
-# Mini E-commerce & Checkout App
-
-A full-stack e-commerce application with product catalog, cart management, checkout flow, orders, and ACID-backed inventory protection.
-
-## Requirements Checklist
-- **Complete source code:** Monorepo structure (`apps/web` for frontend, `apps/api` for backend).
-- **README with setup instructions:** Detailed steps below.
-- **Tests:** Comprehensive integration and unit test suite using Vitest (`pnpm test`).
-- **Database migrations:** Located in `apps/api/prisma/migrations/`.
-- **Clear local instructions:** Step-by-step commands to get up and running quickly.
-
----
+A full-stack e-commerce application
 
 ## Local Setup Instructions
 
 ### Prerequisites
 - **Node.js** (v22+)
 - **pnpm** (`corepack enable`)
-- **Docker Desktop** (required for PostgreSQL)
+- **Docker** (required for PostgreSQL)
 
 ### Step-by-Step Guide
 Run all commands from the project root:
